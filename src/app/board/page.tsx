@@ -3,8 +3,6 @@ import { createClient } from '@/lib/supabase/server'
 import { KanbanBoard } from '@/components/kanban/KanbanBoard'
 import { getUserBoard, createDefaultBoard } from '@/lib/actions/board'
 
-export const revalidate = 0
-
 export default async function BoardPage() {
   const supabase = await createClient()
 
