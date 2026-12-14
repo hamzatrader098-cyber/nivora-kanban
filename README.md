@@ -1,36 +1,134 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NIVORA Kanban
 
-## Getting Started
+A modern, private Kanban board application built with Next.js 16, Supabase, and glassmorphism design.
 
-First, run the development server:
+## Features
+
+- 🎯 **Private Kanban Board**: One personal board per user with 5 customizable columns
+- 🔐 **Authentication**: Email/password, Google OAuth, and Email OTP/magic link
+- 🎨 **Glassmorphism UI**: Beautiful, modern interface with light/dark themes
+- 📱 **Responsive Design**: Works perfectly on desktop and mobile
+- 🎯 **Task Management**: Create, edit, delete tasks with priority levels (Low/Medium/High)
+- 🔄 **Real-time Updates**: Live updates across the board
+- 🚀 **Fast Performance**: Built with Next.js 16 and Tailwind CSS
+
+## Tech Stack
+
+- **Frontend**: Next.js 16, React 19, TypeScript, Tailwind CSS
+- **Backend**: Supabase (PostgreSQL, Auth)
+- **UI Components**: Custom glassmorphism components
+- **State Management**: React Context + Server Actions
+- **Deployment**: Vercel
+
+## Quick Start
+
+### 1. Clone & Install
+
+```bash
+git clone https://github.com/hamzazakir09876/nivora-kanban.git
+cd nivora-kanban
+npm install
+```
+
+### 2. Setup Environment
+
+Create a `.env.local` file:
+
+```bash
+# Copy from .env.example
+cp .env.example .env.local
+
+# Add your Supabase credentials
+NEXT_PUBLIC_SUPABASE_URL=your-project-url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+```
+
+### 3. Setup Supabase
+
+1. Create a new project on [Supabase Dashboard](https://supabase.com/dashboard)
+2. Run the migration from `supabase/migrations/001_initial_schema.sql` in your Supabase SQL Editor
+3. Configure Google OAuth (optional):
+   - Go to Authentication → Providers → Google
+   - Add your Google OAuth credentials
+
+### 4. Run Development Server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project Structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+├── app/                    # Next.js app router
+│   ├── auth/              # Authentication pages
+│   ├── board/             # Kanban board page
+│   └── profile/          # User profile page
+├── components/            # React components
+│   ├── ui/               # Reusable UI components
+│   └── kanban/           # Kanban-specific components
+├── lib/                  # Utility functions and configurations
+│   ├── auth-context.tsx  # Authentication context
+│   ├── actions/          # Server actions
+│   └── supabase/         # Supabase client setup
+└── types/                # TypeScript type definitions
+```
 
-## Learn More
+## Database Schema
 
-To learn more about Next.js, take a look at the following resources:
+The application uses the following tables:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **profiles**: User profiles
+- **boards**: User's private board (one per user)
+- **columns**: Board columns (5 default columns)
+- **tasks**: Tasks within columns
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Row Level Security (RLS) ensures users can only access their own data.
 
-## Deploy on Vercel
+## Authentication Methods
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. **Email/Password**: Traditional login with password
+2. **Google OAuth**: Sign in with Google account
+3. **Email OTP/Magic Link**: Passwordless authentication
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deployment
+
+### Vercel (Recommended)
+
+1. Push your code to GitHub
+2. Connect your repository to Vercel
+3. Add environment variables from `.env.local`
+4. Deploy
+
+### GitHub Pages
+
+1. Create a GitHub repository
+2. Push your code
+3. Enable GitHub Pages in repository settings
+
+## Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase anonymous key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Your Supabase service role key |
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
+
+## License
+
+MIT License
+
+## Support
+
+For support, please open an issue in the GitHub repository.
