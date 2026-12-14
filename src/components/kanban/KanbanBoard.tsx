@@ -116,13 +116,15 @@ export function KanbanBoard({ initialBoard }: KanbanBoardProps) {
       </Dialog>
 
       {/* Activity Log Dialog */}
-      <ActivityLog
-        taskId={activityLogTaskId}
-        onClose={() => {
-          setShowActivityLog(false)
-          setActivityLogTaskId(null)
-        }}
-      />
+      {showActivityLog && (
+        <ActivityLog
+          taskId={activityLogTaskId}
+          onClose={() => {
+            setShowActivityLog(false)
+            setActivityLogTaskId(null)
+          }}
+        />
+      )}
     </div>
   )
 }
