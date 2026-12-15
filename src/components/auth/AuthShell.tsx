@@ -7,7 +7,7 @@ interface AuthShellProps {
   title: string
   subtitle: string
   children: React.ReactNode
-  footer: React.ReactNode
+  footer?: React.ReactNode
 }
 
 export function AuthShell({ title, subtitle, children, footer }: AuthShellProps) {
@@ -101,7 +101,11 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
 
           <div className="mt-7">{children}</div>
 
-          <div className="mt-6 text-center text-[13px] text-zinc-500 dark:text-zinc-400">{footer}</div>
+          {footer ? (
+            <div className="mt-6 text-center text-[13px] text-zinc-500 dark:text-zinc-400">
+              {footer}
+            </div>
+          ) : null}
         </section>
       </div>
     </div>
