@@ -257,6 +257,58 @@ export async function deleteTask(taskId: string): Promise<{ error: Error | null 
   return { error: error ? new Error(error.message) : null }
 }
 
+export async function moveTask(
+  taskId: string,
+  targetColumnId: string,
+  targetIndex: number
+): Promise<{ error: Error | null }> {
+  const supabase = await createClient()
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: new Error('Unauthorized') }
+
+  // Verify task and target column belong to the user's board
+  const { data: task } = await supabase
+    .from('tasks')
+    .select('id, column_id, columns!inner(boards!inner(user_id))')
+    .eq('id', taskId)
+    .single()
+
+  if (!task || task.columns.boards.user_id !== user.id) {
+    return { error: new Error('Unauthorized') }
+  }
+
+  const { data: targetColumn } = await supabase
+    .from('columns')
+    .select('id, boards!inner(user_id)')
+    .eq('id', targetColumnId)
+    .single()
+
+  if (!targetColumn || targetColumn.boards.user_id !== user.id) {
+    return { error: new Error('Unauthorized') }
+  }
+
+  const { data: targetTasks } = await supabase
+    .from('tasks')
+    .select('id, position')
+    .eq('column_id', targetColumnId)
+    .order('position', { ascending: true })
+
+  const ordered = (targetTasks || []).filter((t) => t.id !== taskId).map((t) => t.id)
+  const index = Math.max(0, Math.min(targetIndex, ordered.length))
+  ordered.splice(index, 0, taskId)
+
+  const payload = ordered.map((id, position) => ({
+    id,
+    column_id: targetColumnId,
+    position,
+  }))
+
+  const { error } = await supabase.rpc('update_task_positions', { tasks: payload })
+
+  return { error: error ? new Error(error.message) : null }
+}
+
 // Label actions
 export async function getUserLabels(): Promise<{ labels: Label[]; error: Error | null }> {
   const supabase = await createClient()

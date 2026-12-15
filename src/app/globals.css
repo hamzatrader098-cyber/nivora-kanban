@@ -12,7 +12,7 @@
   --color-zinc-800: #27272a;
   --color-zinc-900: #18181b;
   --color-zinc-950: #09090b;
-  
+
   --color-indigo-50: #eef2ff;
   --color-indigo-100: #e0e7ff;
   --color-indigo-200: #c7d2fe;
@@ -28,12 +28,12 @@
 
 @layer base {
   :root {
-    --background: 250 250 250;
+    --background: 244 241 247;
     --foreground: 24 24 27;
   }
 
   .dark {
-    --background: 23 23 23;
+    --background: 8 6 13;
     --foreground: 250 250 250;
   }
 
@@ -45,14 +45,29 @@
     border-color: color-mix(in srgb, var(--color-zinc-700) 50%, transparent);
   }
 
+  html,
   body {
-    background-color: var(--color-zinc-50);
+    min-height: 100%;
+  }
+
+  body {
+    background-color: #f4f1f7;
     color: var(--color-zinc-900);
+    background-image:
+      radial-gradient(48% 42% at 12% 8%, rgba(244, 114, 182, 0.16), transparent 65%),
+      radial-gradient(42% 38% at 88% 6%, rgba(129, 140, 248, 0.18), transparent 65%),
+      radial-gradient(46% 44% at 50% 108%, rgba(251, 146, 60, 0.12), transparent 70%);
+    background-attachment: fixed;
   }
 
   .dark body {
-    background-color: var(--color-zinc-950);
+    background-color: #07060b;
     color: var(--color-zinc-50);
+    background-image:
+      radial-gradient(52% 55% at 8% 0%, rgba(136, 19, 55, 0.55), transparent 62%),
+      radial-gradient(44% 48% at 92% 2%, rgba(49, 46, 129, 0.5), transparent 62%),
+      radial-gradient(48% 46% at 22% 100%, rgba(157, 23, 77, 0.32), transparent 68%),
+      radial-gradient(40% 40% at 82% 96%, rgba(88, 28, 135, 0.34), transparent 68%);
   }
 }
 
@@ -84,6 +99,33 @@
     display: none;
   }
 
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 113, 133, 0.35) transparent;
+  }
+
+  .scroll-thin::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  .scroll-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scroll-thin::-webkit-scrollbar-thumb {
+    background-color: rgba(120, 113, 133, 0.35);
+    border-radius: 9999px;
+  }
+
+  .dark .scroll-thin {
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  }
+
+  .dark .scroll-thin::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.16);
+  }
+
   .glass {
     background-color: color-mix(in srgb, white 40%, transparent);
     backdrop-filter: blur(40px);
@@ -105,5 +147,39 @@
   .dark .glass-elevated {
     background-color: color-mix(in srgb, var(--color-zinc-900) 60%, transparent);
     border-color: color-mix(in srgb, var(--color-zinc-700) 40%, transparent);
+  }
+
+  /* Primary app panel (the big rounded window in the reference design) */
+  .glass-panel {
+    background-color: rgba(255, 255, 255, 0.66);
+    border: 1px solid rgba(24, 24, 27, 0.06);
+    backdrop-filter: blur(32px) saturate(140%);
+    box-shadow: 0 30px 70px -30px rgba(24, 24, 27, 0.35);
+  }
+
+  .dark .glass-panel {
+    background-color: rgba(15, 12, 20, 0.62);
+    border-color: rgba(255, 255, 255, 0.07);
+    box-shadow: 0 40px 90px -25px rgba(0, 0, 0, 0.85);
+  }
+
+  .glass-card {
+    background-color: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(24, 24, 27, 0.06);
+  }
+
+  .dark .glass-card {
+    background-color: rgba(26, 21, 33, 0.72);
+    border-color: rgba(255, 255, 255, 0.06);
+  }
+
+  .glass-inset {
+    background-color: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(24, 24, 27, 0.05);
+  }
+
+  .dark .glass-inset {
+    background-color: rgba(255, 255, 255, 0.045);
+    border-color: rgba(255, 255, 255, 0.05);
   }
 }

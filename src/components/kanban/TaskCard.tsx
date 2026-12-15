@@ -1,8 +1,9 @@
 'use client'
 
-import { DragEndEvent } from '@dnd-kit/core'
-import { GripVertical, MoreHorizontal, Trash2, Edit2, Tag, X } from 'lucide-react'
-import { cn, getPriorityColor } from '@/lib/utils'
+import { useSortable } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { GripVertical, MoreHorizontal, Trash2, Pencil, Tag, X, History, Clock3 } from 'lucide-react'
+import { cn, getPriorityColor, getPriorityDot, timeAgo } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownItem, DropdownSeparator } from '@/components/ui/dropdown'
 import { Dialog } from '@/components/ui/dialog'
@@ -10,27 +11,39 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Select } from '@/components/ui/select'
 import { Task, TaskPriority, Label } from '@/types/database'
-import { updateTask, deleteTask, getUserLabels, addLabelToTask, removeLabelFromTask } from '@/lib/actions/board'
-import { Clock } from 'lucide-react'
+import {
+  updateTask,
+  deleteTask,
+  getUserLabels,
+  addLabelToTask,
+  removeLabelFromTask,
+} from '@/lib/actions/board'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 interface TaskCardProps {
   task: Task & { labels: Label[] }
   _columnId: string
-  _onDragStart?: () => void
-  _onDragEnd?: (event: DragEndEvent) => void
   onOpenActivityLog?: (taskId: string) => void
 }
 
 const priorityOptions = [
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
+  { value: 'low', label: 'Low priority' },
+  { value: 'medium', label: 'Medium priority' },
+  { value: 'high', label: 'High priority' },
 ]
 
-export function TaskCard({ task, _columnId, _onDragStart, _onDragEnd, onOpenActivityLog }: TaskCardProps) {
+export function TaskCard({ task, onOpenActivityLog }: TaskCardProps) {
   const router = useRouter()
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: task.id, data: { type: 'task' } })
+
   const [isEditing, setIsEditing] = useState(false)
   const [editTitle, setEditTitle] = useState(task.title)
   const [editDescription, setEditDescription] = useState(task.description || '')
@@ -41,28 +54,27 @@ export function TaskCard({ task, _columnId, _onDragStart, _onDragEnd, onOpenActi
   const [availableLabels, setAvailableLabels] = useState<Label[]>([])
   const [loadingLabels, setLoadingLabels] = useState(false)
 
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  }
+
   const loadLabels = async () => {
     setLoadingLabels(true)
     const { labels, error } = await getUserLabels()
-    if (!error) {
-      setAvailableLabels(labels)
-    }
+    if (!error) setAvailableLabels(labels)
     setLoadingLabels(false)
   }
 
   const handleAddLabel = async (labelId: string) => {
     const { error } = await addLabelToTask(task.id, labelId)
-    if (!error) {
-      router.refresh()
-    }
+    if (!error) router.refresh()
     setShowLabelMenu(false)
   }
 
   const handleRemoveLabel = async (labelId: string) => {
     const { error } = await removeLabelFromTask(task.id, labelId)
-    if (!error) {
-      router.refresh()
-    }
+    if (!error) router.refresh()
   }
 
   const handleSave = async () => {
@@ -96,156 +108,199 @@ export function TaskCard({ task, _columnId, _onDragStart, _onDragEnd, onOpenActi
     router.refresh()
   }
 
-  const assignedLabelIds = new Set(task.labels.map(l => l.id))
-  const unassignedLabels = availableLabels.filter(l => !assignedLabelIds.has(l.id))
+  const assignedLabelIds = new Set(task.labels.map((l) => l.id))
+  const unassignedLabels = availableLabels.filter((l) => !assignedLabelIds.has(l.id))
 
   return (
     <div>
-      <div
+      <article
+        ref={setNodeRef}
+        style={style}
+        {...attributes}
+        {...listeners}
         className={cn(
-          'group relative bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl',
-          'border border-zinc-200/50 dark:border-zinc-700/50',
-          'rounded-xl p-4 transition-all duration-200',
-          'hover:border-indigo-500/30 hover:shadow-lg hover:shadow-indigo-500/10',
-          'cursor-grab active:cursor-grabbing',
-          'focus-within:ring-2 focus-within:ring-indigo-500/30'
+          'group relative cursor-grab overflow-hidden rounded-2xl border p-3.5 transition-all duration-200 active:cursor-grabbing',
+          'border-zinc-200/70 bg-white/75 dark:border-white/[0.06] dark:bg-[#1a1523]/70',
+          'hover:-translate-y-0.5 hover:border-violet-400/40 hover:shadow-[0_18px_35px_-22px_rgba(76,29,149,0.55)]',
+          'dark:hover:border-violet-400/25 dark:hover:bg-[#1f1930]/80',
+          isDragging && 'z-50 opacity-40 ring-2 ring-violet-400/40'
         )}
       >
-        {/* Drag handle */}
-        <div
-          className="absolute -left-3 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
-          aria-label="Drag task"
-        >
-          <GripVertical className="h-5 w-5" />
+        {/* Priority + menu */}
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider',
+              getPriorityColor(task.priority)
+            )}
+          >
+            <span className={cn('h-1.5 w-1.5 rounded-full', getPriorityDot(task.priority))} />
+            {task.priority}
+          </span>
+
+          <div
+            className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <GripVertical className="h-3.5 w-3.5 text-zinc-300 dark:text-zinc-600" aria-hidden="true" />
+            <DropdownMenu
+              align="right"
+              trigger={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  aria-label="Task options"
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              }
+            >
+              <DropdownItem onClick={() => setIsEditing(true)} icon={<Pencil className="h-4 w-4" />}>
+                Edit task
+              </DropdownItem>
+              <DropdownItem
+                onClick={() => {
+                  setShowLabelMenu(true)
+                  loadLabels()
+                }}
+                icon={<Tag className="h-4 w-4" />}
+              >
+                Manage labels
+              </DropdownItem>
+              <DropdownItem
+                onClick={() => onOpenActivityLog?.(task.id)}
+                icon={<History className="h-4 w-4" />}
+              >
+                View activity
+              </DropdownItem>
+              <DropdownSeparator />
+              <DropdownItem
+                onClick={handleDelete}
+                disabled={isDeleting}
+                danger
+                icon={<Trash2 className="h-4 w-4" />}
+              >
+                {isDeleting ? 'Deleting…' : 'Delete task'}
+              </DropdownItem>
+            </DropdownMenu>
+          </div>
         </div>
 
-        {/* Priority badge */}
-        <div className={cn('inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium mb-2', getPriorityColor(task.priority))}>
-          {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
-        </div>
-
-        {/* Task title */}
-        <h3 className="font-medium text-zinc-900 dark:text-zinc-100 mb-1 line-clamp-2">{task.title}</h3>
-
-        {/* Task description */}
+        {/* Title + description */}
+        <h3 className="mt-2.5 text-[13.5px] font-medium leading-snug text-zinc-900 dark:text-zinc-50">
+          {task.title}
+        </h3>
         {task.description && (
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 line-clamp-2 mb-3">{task.description}</p>
+          <p className="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+            {task.description}
+          </p>
         )}
 
         {/* Labels */}
         {task.labels.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 mb-3">
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             {task.labels.map((label) => (
               <span
                 key={label.id}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium"
-                style={{ backgroundColor: label.color + '20', color: label.color }}
+                className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium"
+                style={{
+                  backgroundColor: `${label.color}18`,
+                  borderColor: `${label.color}35`,
+                  color: label.color,
+                }}
               >
                 {label.name}
                 <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation()
                     handleRemoveLabel(label.id)
                   }}
-                  className="hover:opacity-70 transition-opacity"
+                  className="opacity-60 transition-opacity hover:opacity-100"
                   aria-label={`Remove ${label.name} label`}
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-2.5 w-2.5" />
                 </button>
               </span>
             ))}
           </div>
         )}
 
-        {/* Dropdown menu */}
-        <div className="absolute top-2 right-2">
-          <DropdownMenu
-            trigger={<Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100 transition-opacity text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"><MoreHorizontal className="h-4 w-4" /></Button>}
-            align="right"
-          >
-            <DropdownItem
-              onClick={() => setIsEditing(true)}
-              icon={<Edit2 className="h-4 w-4" />}
-            >
-              Edit
-            </DropdownItem>
-            <DropdownSeparator />
-            <DropdownItem
-              onClick={() => {
-                setShowLabelMenu(true)
-                loadLabels()
-              }}
-              icon={<Tag className="h-4 w-4" />}
-            >
-              Manage Labels
-            </DropdownItem>
-            <DropdownItem
-              onClick={() => onOpenActivityLog?.(task.id)}
-              icon={<Clock className="h-4 w-4" />}
-            >
-              View Activity
-            </DropdownItem>
-            <DropdownSeparator />
-            <DropdownItem
-              onClick={handleDelete}
-              disabled={isDeleting}
-              danger
-              icon={<Trash2 className="h-4 w-4" />}
-            >
-              {isDeleting ? 'Deleting...' : 'Delete'}
-            </DropdownItem>
-          </DropdownMenu>
-        </div>
-
-        {/* Delete error */}
         {deleteError && (
-          <div className="mt-2 p-2 text-xs text-rose-500 bg-rose-50 dark:bg-rose-900/20 rounded-lg">
+          <div className="mt-2 rounded-lg bg-rose-500/10 p-1.5 text-[11px] text-rose-500">
             {deleteError}
           </div>
         )}
-      </div>
+
+        {/* Footer */}
+        <div className="mt-3 flex items-center justify-between border-t border-zinc-200/60 pt-2 dark:border-white/[0.05]">
+          <span className="inline-flex items-center gap-1 text-[10px] text-zinc-400 dark:text-zinc-500">
+            <Clock3 className="h-3 w-3" />
+            {timeAgo(task.updated_at)}
+          </span>
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => onOpenActivityLog?.(task.id)}
+            className="rounded-md px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 transition-colors hover:bg-violet-500/10 hover:text-violet-500 dark:text-zinc-500"
+          >
+            Activity
+          </button>
+        </div>
+      </article>
 
       {/* Label Management Dialog */}
       <Dialog
         open={showLabelMenu}
         onOpenChange={setShowLabelMenu}
-        title="Manage Labels"
-        description="Add or remove labels from this task"
+        title="Manage labels"
+        description="Tap a label to attach or detach it from this task."
       >
-        <div className="space-y-4 max-h-80 overflow-y-auto">
+        <div className="space-y-2">
           {loadingLabels ? (
-            <div className="text-center py-4 text-zinc-500 dark:text-zinc-400">Loading labels...</div>
+            <div className="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">Loading labels…</div>
           ) : availableLabels.length === 0 ? (
-            <div className="text-center py-4 text-zinc-500 dark:text-zinc-400">
-              No labels created yet. Create labels from the board header.
+            <div className="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              No labels yet. Create them from the Labels menu.
             </div>
           ) : (
-            <div className="space-y-2">
-              {availableLabels.map((label) => {
-                const isAssigned = assignedLabelIds.has(label.id)
-                return (
-                  <button
-                    key={label.id}
-                    onClick={() => isAssigned ? handleRemoveLabel(label.id) : handleAddLabel(label.id)}
-                    className={cn(
-                      'w-full flex items-center gap-3 p-3 rounded-xl border transition-all duration-200 text-left',
-                      isAssigned
-                        ? 'bg-indigo-50 dark:bg-indigo-900/20 border-indigo-300 dark:border-indigo-700'
-                        : 'bg-white/50 dark:bg-zinc-800/50 border-zinc-200/50 dark:border-zinc-700/50 hover:border-indigo-300 dark:hover:border-indigo-700'
-                    )}
-                  >
-                    <span
-                      className="w-3 h-3 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: label.color }}
-                    />
-                    <span className="font-medium text-zinc-900 dark:text-zinc-100 flex-1">{label.name}</span>
-                    {isAssigned && (
-                      <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">Assigned</span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
+            availableLabels.map((label) => {
+              const isAssigned = assignedLabelIds.has(label.id)
+              return (
+                <button
+                  key={label.id}
+                  type="button"
+                  onClick={() => (isAssigned ? handleRemoveLabel(label.id) : handleAddLabel(label.id))}
+                  className={cn(
+                    'flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-all duration-200',
+                    isAssigned
+                      ? 'border-violet-400/40 bg-violet-500/10'
+                      : 'border-zinc-200/70 bg-white/50 hover:border-violet-300/60 dark:border-white/[0.06] dark:bg-white/[0.03]'
+                  )}
+                >
+                  <span
+                    className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
+                    style={{ backgroundColor: label.color }}
+                  />
+                  <span className="flex-1 text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                    {label.name}
+                  </span>
+                  {isAssigned && (
+                    <span className="text-[11px] font-semibold text-violet-600 dark:text-violet-300">
+                      Attached
+                    </span>
+                  )}
+                </button>
+              )
+            })
+          )}
+          {unassignedLabels.length === 0 && availableLabels.length > 0 && (
+            <p className="pt-2 text-center text-xs text-zinc-400 dark:text-zinc-500">
+              Every label is attached to this task.
+            </p>
           )}
         </div>
       </Dialog>
@@ -254,23 +309,22 @@ export function TaskCard({ task, _columnId, _onDragStart, _onDragEnd, onOpenActi
       <Dialog
         open={isEditing}
         onOpenChange={setIsEditing}
-        title="Edit Task"
-        description="Make changes to your task"
+        title="Edit task"
+        description="Update the details and keep the board accurate."
       >
-        <div className="space-y-4">
+        <div className="space-y-5">
           <Input
             label="Title"
             value={editTitle}
             onChange={(e) => setEditTitle(e.target.value)}
             placeholder="Task title"
-            required
             autoFocus
           />
           <Textarea
             label="Description"
             value={editDescription}
             onChange={(e) => setEditDescription(e.target.value)}
-            placeholder="Add details..."
+            placeholder="Add details…"
             rows={3}
           />
           <Select
@@ -279,12 +333,12 @@ export function TaskCard({ task, _columnId, _onDragStart, _onDragEnd, onOpenActi
             onChange={(e) => setEditPriority(e.target.value as TaskPriority)}
             options={priorityOptions}
           />
-          <div className="flex justify-end gap-2 pt-4">
+          <div className="flex justify-end gap-2 pt-1">
             <Button variant="ghost" onClick={() => setIsEditing(false)}>
               Cancel
             </Button>
             <Button onClick={handleSave} disabled={!editTitle.trim()}>
-              Save Changes
+              Save changes
             </Button>
           </div>
         </div>

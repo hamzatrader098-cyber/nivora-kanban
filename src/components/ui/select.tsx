@@ -1,6 +1,7 @@
 'use client'
 
 import { SelectHTMLAttributes, forwardRef } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
@@ -16,36 +17,42 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={selectId} className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
+          <label
+            htmlFor={selectId}
+            className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+          >
             {label}
           </label>
         )}
-        <select
-          ref={ref}
-          id={selectId}
-          className={cn(
-            'w-full px-4 py-2.5 rounded-xl border bg-white dark:bg-zinc-900',
-            'text-zinc-900 dark:text-zinc-100',
-            'border-zinc-300 dark:border-zinc-600',
-            'focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500',
-            'disabled:opacity-50 disabled:cursor-not-allowed',
-            'transition-all duration-200 appearance-none',
-            'bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%2371717a%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E")] bg-[right_0.75rem_center] bg-no-repeat pr-10',
-            error && 'border-rose-500 focus:ring-rose-500/20 focus:border-rose-500',
-            className
-          )}
-          aria-invalid={error ? 'true' : 'false'}
-          aria-describedby={error ? `${selectId}-error` : undefined}
-          {...props}
-        >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <select
+            ref={ref}
+            id={selectId}
+            className={cn(
+              'w-full h-11 px-3.5 pr-10 rounded-xl text-sm appearance-none transition-all duration-200',
+              'bg-white/60 dark:bg-white/[0.04]',
+              'text-zinc-900 dark:text-zinc-100',
+              'border border-zinc-200/80 dark:border-white/[0.08]',
+              'hover:border-zinc-300 dark:hover:border-white/[0.14]',
+              'focus:outline-none focus:border-violet-400/70 focus:ring-4 focus:ring-violet-500/10',
+              'disabled:opacity-50 disabled:cursor-not-allowed',
+              error && 'border-rose-500/60 focus:border-rose-500 focus:ring-rose-500/10',
+              className
+            )}
+            aria-invalid={error ? 'true' : 'false'}
+            aria-describedby={error ? `${selectId}-error` : undefined}
+            {...props}
+          >
+            {options.map((option) => (
+              <option key={option.value} value={option.value} className="bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+        </div>
         {error && (
-          <p id={`${selectId}-error`} className="mt-1.5 text-sm text-rose-500" role="alert">
+          <p id={`${selectId}-error`} className="mt-1.5 text-xs text-rose-500" role="alert">
             {error}
           </p>
         )}

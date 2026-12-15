@@ -2,7 +2,6 @@
 
 import { Fragment, ReactNode, useRef, useEffect } from 'react'
 import { X } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { Button } from './button'
 
 interface DialogProps {
@@ -41,7 +40,7 @@ export function Dialog({ open, onOpenChange, children, title, description }: Dia
     <Fragment>
       <div
         ref={overlayRef}
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 animate-fade-in"
+        className="fixed inset-0 bg-black/60 dark:bg-black/70 backdrop-blur-md z-50 animate-fade-in"
         onClick={() => onOpenChange(false)}
         aria-hidden="true"
       />
@@ -54,12 +53,16 @@ export function Dialog({ open, onOpenChange, children, title, description }: Dia
         aria-labelledby={title ? 'dialog-title' : undefined}
         aria-describedby={description ? 'dialog-description' : undefined}
       >
-        <div className="w-full max-w-lg bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border border-zinc-200/50 dark:border-zinc-700/50 overflow-hidden">
+        <div
+          className="w-full max-w-lg rounded-3xl overflow-hidden border border-white/10
+            bg-white/95 dark:bg-[#120e1a]/95 backdrop-blur-3xl
+            shadow-[0_40px_100px_-24px_rgba(0,0,0,0.6)]"
+        >
           {(title || description) && (
-            <div className="px-6 py-4 border-b border-zinc-200/50 dark:border-zinc-700/50 flex items-start justify-between gap-4">
+            <div className="px-6 py-5 border-b border-zinc-200/60 dark:border-white/[0.06] flex items-start justify-between gap-4">
               <div>
                 {title && (
-                  <h2 id="dialog-title" className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+                  <h2 id="dialog-title" className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-white">
                     {title}
                   </h2>
                 )}
@@ -73,14 +76,14 @@ export function Dialog({ open, onOpenChange, children, title, description }: Dia
                 variant="ghost"
                 size="icon"
                 onClick={() => onOpenChange(false)}
-                className="text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200 shrink-0"
+                className="shrink-0 -mr-1 -mt-1"
                 aria-label="Close dialog"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4.5 w-4.5" />
               </Button>
             </div>
           )}
-          <div className="p-6">{children}</div>
+          <div className="p-6 max-h-[75vh] overflow-y-auto scroll-thin">{children}</div>
         </div>
       </div>
     </Fragment>

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import type { ActivityLog as ActivityLogType, ActivityAction } from '@/types/database'
 import { getTaskActivityLogs, getUserActivityLogs } from '@/lib/actions/board'
-import { cn, formatDate } from '@/lib/utils'
+import { cn, timeAgo } from '@/lib/utils'
 
 interface ActivityLogProps {
   taskId: string | null
@@ -156,7 +156,7 @@ export function ActivityLog({ taskId, onClose }: ActivityLogProps) {
                           {actionLabel}
                         </span>
                         <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                          {formatDate(log.created_at)}
+                          {timeAgo(log.created_at)}
                         </span>
                       </div>
                       <p className="text-sm text-zinc-700 dark:text-zinc-300 mt-0.5">

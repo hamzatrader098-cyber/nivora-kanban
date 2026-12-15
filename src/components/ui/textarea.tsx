@@ -15,7 +15,10 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={textareaId} className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
+          <label
+            htmlFor={textareaId}
+            className="block text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+          >
             {label}
           </label>
         )}
@@ -23,13 +26,14 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           ref={ref}
           id={textareaId}
           className={cn(
-            'w-full px-4 py-2.5 rounded-xl border bg-white dark:bg-zinc-900',
-            'text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400',
-            'border-zinc-300 dark:border-zinc-600',
-            'focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500',
+            'w-full px-3.5 py-2.5 rounded-xl text-sm transition-all duration-200 resize-none',
+            'bg-white/60 dark:bg-white/[0.04]',
+            'text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500',
+            'border border-zinc-200/80 dark:border-white/[0.08]',
+            'hover:border-zinc-300 dark:hover:border-white/[0.14]',
+            'focus:outline-none focus:border-violet-400/70 focus:ring-4 focus:ring-violet-500/10',
             'disabled:opacity-50 disabled:cursor-not-allowed',
-            'transition-all duration-200 resize-none',
-            error && 'border-rose-500 focus:ring-rose-500/20 focus:border-rose-500',
+            error && 'border-rose-500/60 focus:border-rose-500 focus:ring-rose-500/10',
             className
           )}
           aria-invalid={error ? 'true' : 'false'}
@@ -37,7 +41,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           {...props}
         />
         {error && (
-          <p id={`${textareaId}-error`} className="mt-1.5 text-sm text-rose-500" role="alert">
+          <p id={`${textareaId}-error`} className="mt-1.5 text-xs text-rose-500" role="alert">
             {error}
           </p>
         )}

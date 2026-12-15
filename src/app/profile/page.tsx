@@ -1,12 +1,15 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
+import { Navbar } from '@/components/Navbar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardHeader, CardContent } from '@/components/ui/card'
-import { User, Lock } from 'lucide-react'
+import { Avatar } from '@/components/ui/avatar'
+import { ArrowLeft, User, Lock, LogOut } from 'lucide-react'
+import { initials } from '@/lib/utils'
 
 export default function ProfilePage() {
   const { user, updateProfile, updatePassword, signOut } = useAuth()
@@ -15,6 +18,9 @@ export default function ProfilePage() {
   const [newPassword, setNewPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  const displayName =
+    (user?.user_metadata?.full_name as string | undefined) || user?.email?.split('@')[0] || 'User'
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -46,43 +52,104 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto p-8 space-y-8">
-      <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-100">Profile Settings</h1>
+    <div className="min-h-screen">
+      <Navbar />
 
-      {message && (
-        <div className={`p-4 rounded-xl ${message.type === 'success' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}`}>
-          {message.text}
+      <main className="mx-auto max-w-2xl px-5 py-10 sm:px-8">
+        <Link
+          href="/board"
+          className="mb-6 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-100"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to board
+        </Link>
+
+        <div className="mb-8 flex items-center gap-4">
+          <Avatar
+            src={user?.user_metadata?.avatar_url}
+            alt={displayName}
+            fallback={initials(displayName)}
+            size="xl"
+            className="ring-violet-400/30 ring-4"
+          />
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
+              {displayName}
+            </h1>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">{user?.email}</p>
+          </div>
         </div>
-      )}
 
-      <Card>
-        <CardHeader>
-          <h2 className="text-lg font-semibold flex items-center gap-2"><User className="h-5 w-5" /> Account Information</h2>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleUpdateProfile} className="space-y-4">
-            <Input label="Email" value={user?.email || ''} disabled />
-            <Input label="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
-            <Button type="submit" disabled={loading}>Update Profile</Button>
-          </form>
-        </CardContent>
-      </Card>
+        {message && (
+          <div
+            className={`mb-6 rounded-xl border p-3.5 text-sm ${
+              message.type === 'success'
+                ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300'
+                : 'border-rose-500/25 bg-rose-500/10 text-rose-500 dark:text-rose-300'
+            }`}
+          >
+            {message.text}
+          </div>
+        )}
 
-      <Card>
-        <CardHeader>
-          <h2 className="text-lg font-semibold flex items-center gap-2"><Lock className="h-5 w-5" /> Security</h2>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleUpdatePassword} className="space-y-4">
-            <Input label="New Password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-            <Button type="submit" disabled={loading}>Change Password</Button>
-          </form>
-        </CardContent>
-      </Card>
+        <div className="space-y-4">
+          <section className="rounded-2xl glass-card p-5">
+            <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-violet-500/20 bg-violet-500/10 text-violet-500 dark:text-violet-300">
+                <User className="h-4 w-4" />
+              </span>
+              Account information
+            </h2>
+            <form onSubmit={handleUpdateProfile} className="space-y-4">
+              <Input label="Email" value={user?.email || ''} disabled />
+              <Input
+                label="Full name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+              <Button type="submit" disabled={loading}>
+                Update profile
+              </Button>
+            </form>
+          </section>
 
-      <div className="flex justify-end pt-4">
-        <Button variant="danger" onClick={() => { signOut(); router.push('/auth/login'); }}>Sign Out</Button>
-      </div>
+          <section className="rounded-2xl glass-card p-5">
+            <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-500/20 bg-sky-500/10 text-sky-500 dark:text-sky-300">
+                <Lock className="h-4 w-4" />
+              </span>
+              Security
+            </h2>
+            <form onSubmit={handleUpdatePassword} className="space-y-4">
+              <Input
+                label="New password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="••••••••"
+                minLength={6}
+              />
+              <Button type="submit" disabled={loading || !newPassword}>
+                Change password
+              </Button>
+            </form>
+          </section>
+
+          <div className="flex justify-end pt-2">
+            <Button
+              variant="outline"
+              className="text-rose-500 dark:text-rose-300"
+              onClick={async () => {
+                await signOut()
+                router.push('/auth/login')
+              }}
+            >
+              <LogOut className="h-4 w-4" />
+              Sign out
+            </Button>
+          </div>
+        </div>
+      </main>
     </div>
   )
 }
