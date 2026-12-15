@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
-import { Button } from './button'
 
 interface DropdownMenuProps {
   children: ReactNode
@@ -73,24 +72,22 @@ export function DropdownMenu({ children, trigger, align = 'right' }: DropdownMen
     </div>
   ) : null
 
-  const triggerElement = typeof trigger === 'function' 
-    ? trigger({ open, onClick: () => setOpen(!open) })
-    : (
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={() => setOpen(!open)}
-        aria-haspopup="true"
-        aria-expanded={open}
-        ref={triggerButtonRef}
-      >
-        {trigger}
-      </Button>
+  const triggerElement =
+    typeof trigger === 'function' ? (
+      trigger({ open, onClick: () => setOpen(!open) })
+    ) : (
+      trigger
     )
 
   return (
     <div className="relative inline-block" ref={containerRef}>
-      <span ref={triggerButtonRef}>{triggerElement}</span>
+      <span
+        ref={triggerButtonRef}
+        className="inline-flex"
+        onClick={typeof trigger === 'function' ? undefined : () => setOpen(!open)}
+      >
+        {triggerElement}
+      </span>
       {dropdownContent && createPortal(dropdownContent, document.body)}
     </div>
   )

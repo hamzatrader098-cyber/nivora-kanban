@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useDroppable } from '@dnd-kit/core'
+import { useDndContext } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Plus, MoreHorizontal, Pencil, Inbox } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -44,6 +45,14 @@ function getAccent(name: string) {
 export function ColumnContainer({ column, _boardId, onOpenActivityLog }: ColumnContainerProps) {
   const router = useRouter()
   const { setNodeRef, isOver } = useDroppable({ id: column.id, data: { type: 'column' } })
+  const { active, over } = useDndContext()
+
+  // Highlight the column the card is currently hovering, whether the pointer is
+  // over the column background or one of its cards.
+  const isDragging = Boolean(active)
+  const isActiveDropTarget =
+    isDragging &&
+    (over?.id === column.id || column.tasks.some((task) => task.id === over?.id))
 
   const [isAddingTask, setIsAddingTask] = useState(false)
   const [title, setTitle] = useState('')
@@ -97,10 +106,12 @@ export function ColumnContainer({ column, _boardId, onOpenActivityLog }: ColumnC
     <section
       ref={setNodeRef}
       className={cn(
-        'flex h-full w-[290px] shrink-0 flex-col rounded-2xl border transition-colors duration-200',
+        'flex h-full w-[290px] shrink-0 flex-col rounded-2xl border transition-all duration-200',
         'border-zinc-200/60 bg-white/45 dark:border-white/[0.06] dark:bg-white/[0.025]',
         'shadow-[0_18px_40px_-30px_rgba(15,23,42,0.5)]',
-        isOver && 'border-violet-400/50 bg-violet-500/[0.06] dark:border-violet-400/30'
+        isDragging && 'border-dashed border-zinc-300/70 dark:border-white/[0.1]',
+        (isOver || isActiveDropTarget) &&
+          'border-violet-400/50 bg-violet-500/[0.06] shadow-[0_20px_50px_-28px_rgba(139,92,246,0.65)] dark:border-violet-400/35'
       )}
     >
       {/* Column header */}
@@ -136,7 +147,7 @@ export function ColumnContainer({ column, _boardId, onOpenActivityLog }: ColumnC
       </div>
 
       {/* Task list */}
-      <div className="scroll-thin flex-1 overflow-y-auto px-2.5 pb-1">
+      <div className="scroll-thin min-h-[64px] flex-1 overflow-y-auto px-2.5 pb-1">
         <SortableContext
           items={column.tasks.map((task) => task.id)}
           strategy={verticalListSortingStrategy}
@@ -154,10 +165,22 @@ export function ColumnContainer({ column, _boardId, onOpenActivityLog }: ColumnC
         </SortableContext>
 
         {column.tasks.length === 0 && (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300/60 px-4 py-8 text-center dark:border-white/10">
-            <Inbox className="h-5 w-5 text-zinc-300 dark:text-zinc-600" />
+          <div
+            className={cn(
+              'flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center transition-colors',
+              isActiveDropTarget
+                ? 'border-violet-400/60 bg-violet-500/[0.08]'
+                : 'border-zinc-300/60 dark:border-white/10'
+            )}
+          >
+            <Inbox
+              className={cn(
+                'h-5 w-5',
+                isActiveDropTarget ? 'text-violet-400' : 'text-zinc-300 dark:text-zinc-600'
+              )}
+            />
             <p className="text-xs text-zinc-400 dark:text-zinc-500">
-              Nothing here yet — drop a task or add one.
+              {isDragging ? 'Drop the card here' : 'Nothing here yet — drop a task or add one.'}
             </p>
           </div>
         )}

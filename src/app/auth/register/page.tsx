@@ -2,14 +2,16 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AuthShell } from '@/components/auth/AuthShell'
-import { ArrowRight, MailCheck } from 'lucide-react'
+import { ArrowRight, MailCheck, RefreshCw } from 'lucide-react'
 
 export default function RegisterPage() {
-  const { signUp } = useAuth()
+  const router = useRouter()
+  const { signUp, resendConfirmation } = useAuth()
 
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -17,22 +19,55 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [signedUp, setSignedUp] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [resent, setResent] = useState<string | null>(null)
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError(null)
 
-    const { error } = await signUp(email, password, fullName)
+    const { error, hasSession } = await signUp(email, password, fullName)
 
     if (error) {
-      setError(error.message)
+      setError(
+        error.message.toLowerCase().includes('already registered')
+          ? 'This email already has an account. Try signing in instead.'
+          : error.message
+      )
       setLoading(false)
+      return
+    }
+
+    // Email confirmation is disabled → Supabase returns a session straight away.
+    if (hasSession) {
+      router.push('/board')
+      router.refresh()
       return
     }
 
     setSignedUp(true)
     setLoading(false)
+  }
+
+  const handleResend = async () => {
+    setResending(true)
+    setResent(null)
+
+    const { error } = await resendConfirmation(email)
+
+    if (error) {
+      setResent(
+        error.message.toLowerCase().includes('rate limit') ||
+          error.message.toLowerCase().includes('too many')
+          ? 'Too many emails sent. Wait a few minutes and try again.'
+          : error.message
+      )
+    } else {
+      setResent('Confirmation email sent again. Check your inbox and spam folder.')
+    }
+
+    setResending(false)
   }
 
   if (signedUp) {
@@ -56,9 +91,27 @@ export default function RegisterPage() {
             activate your NIVORA workspace.
           </p>
         </div>
+
+        {resent && (
+          <div className="mt-4 rounded-xl border border-zinc-200/70 bg-white/50 p-3 text-[13px] text-zinc-600 dark:border-white/[0.07] dark:bg-white/[0.04] dark:text-zinc-300">
+            {resent}
+          </div>
+        )}
+
+        <Button
+          type="button"
+          variant="secondary"
+          className="mt-4 h-10 w-full"
+          onClick={handleResend}
+          disabled={resending}
+        >
+          <RefreshCw className={`h-4 w-4 ${resending ? 'animate-spin' : ''}`} />
+          {resending ? 'Resending…' : 'Resend confirmation email'}
+        </Button>
+
         <p className="mt-4 text-xs leading-relaxed text-zinc-400 dark:text-zinc-500">
-          Didn&apos;t get it? Check spam, or wait a minute and try signing in — Supabase limits how
-          many emails can be sent per hour on the free tier.
+          Didn&apos;t get it? Check spam. Supabase&apos;s free tier limits how many emails can be sent
+          per hour, so wait a few minutes before resending.
         </p>
       </AuthShell>
     )

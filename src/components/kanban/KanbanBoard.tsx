@@ -1,18 +1,23 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   DndContext,
   DragEndEvent,
+  DragOverEvent,
   DragOverlay,
   DragStartEvent,
-  PointerSensor,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
+  pointerWithin,
   useSensor,
   useSensors,
+  type CollisionDetection,
 } from '@dnd-kit/core'
-import { arrayMove } from '@dnd-kit/sortable'
+import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import {
   Plus,
   Pencil,
@@ -24,6 +29,7 @@ import {
   Cloud,
   User,
   LogOut,
+  GripVertical,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -83,8 +89,38 @@ export function KanbanBoard({ initialBoard }: KanbanBoardProps) {
   const [createError, setCreateError] = useState<string | null>(null)
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
+
+  // Pointer-first collision detection: prefer the task under the cursor so the
+  // drop lands exactly where the card is; fall back to the column, then corners.
+  const collisionDetection = useCallback<CollisionDetection>((args) => {
+    const pointerCollisions = pointerWithin(args)
+    if (pointerCollisions.length > 0) {
+      const taskCollisions = pointerCollisions.filter(
+        (collision) => collision.data?.droppableContainer?.data?.current?.type === 'task'
+      )
+      return taskCollisions.length > 0 ? taskCollisions : pointerCollisions
+    }
+
+    const closest = closestCorners(args)
+    const closestTasks = closest.filter(
+      (collision) => collision.data?.droppableContainer?.data?.current?.type === 'task'
+    )
+    return closestTasks.length > 0 ? closestTasks : closest
+  }, [])
+
+  // Latest board snapshot, so drag handlers never act on stale state.
+  const columnsRef = useRef<ColumnWithTasks[]>(columns)
+  columnsRef.current = columns
+
+  const dragOriginRef = useRef<{
+    columnId: string
+    index: number
+    snapshot: ColumnWithTasks[]
+  } | null>(null)
 
   // Keep the local board in sync with fresh server data after router.refresh()
   useEffect(() => {
@@ -92,17 +128,6 @@ export function KanbanBoard({ initialBoard }: KanbanBoardProps) {
     setBoardName(initialBoard.name)
     setDraftBoardName(initialBoard.name)
   }, [initialBoard])
-
-  const findTask = useCallback(
-    (taskId: string) => {
-      for (const column of columns) {
-        const task = column.tasks.find((t) => t.id === taskId)
-        if (task) return { task, column }
-      }
-      return null
-    },
-    [columns]
-  )
 
   const stats = useMemo(() => {
     const total = columns.reduce((sum, column) => sum + column.tasks.length, 0)
@@ -165,74 +190,155 @@ export function KanbanBoard({ initialBoard }: KanbanBoardProps) {
     router.refresh()
   }
 
-  const handleDragStart = (event: DragStartEvent) => {
-    const found = findTask(String(event.active.id))
-    if (found) setActiveTask(found.task)
+  const locateTask = (cols: ColumnWithTasks[], taskId: string) => {
+    for (const column of cols) {
+      const task = column.tasks.find((t) => t.id === taskId)
+      if (task) return { task, column }
+    }
+    return null
   }
 
-  const handleDragEnd = async (event: DragEndEvent) => {
+  const resolveColumn = (cols: ColumnWithTasks[], overId: string) =>
+    cols.find((column) => column.id === overId) ??
+    cols.find((column) => column.tasks.some((task) => task.id === overId))
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const found = locateTask(columnsRef.current, String(event.active.id))
+    if (!found) return
+
+    setActiveTask(found.task)
+    dragOriginRef.current = {
+      columnId: found.column.id,
+      index: found.column.tasks.findIndex((task) => task.id === found.task.id),
+      snapshot: columnsRef.current,
+    }
+  }
+
+  // Live preview: the card actually slides into the new column while dragging.
+  const handleDragOver = (event: DragOverEvent) => {
     const { active, over } = event
-    setActiveTask(null)
     if (!over) return
 
     const activeId = String(active.id)
     const overId = String(over.id)
+    if (activeId === overId) return
 
-    const source = findTask(activeId)
-    if (!source) return
+    const cols = columnsRef.current
+    const source = locateTask(cols, activeId)
+    const targetColumn = resolveColumn(cols, overId)
+    if (!source || !targetColumn) return
 
-    const sourceColumn = source.column
-    const targetColumn =
-      columns.find((column) => column.id === overId) ??
-      columns.find((column) => column.tasks.some((task) => task.id === overId))
+    if (source.column.id === targetColumn.id) {
+      const from = targetColumn.tasks.findIndex((task) => task.id === activeId)
+      const to = targetColumn.tasks.findIndex((task) => task.id === overId)
+      if (from < 0 || to < 0 || from === to) return
 
-    if (!targetColumn) return
-
-    const overIndex =
-      targetColumn.id === overId
-        ? targetColumn.tasks.length
-        : targetColumn.tasks.findIndex((task) => task.id === overId)
-
-    let nextColumns: ColumnWithTasks[]
-    let newIndex: number
-
-    if (sourceColumn.id === targetColumn.id) {
-      const currentIndex = sourceColumn.tasks.findIndex((task) => task.id === activeId)
-      if (currentIndex === overIndex) return
-      const reordered = arrayMove(sourceColumn.tasks, currentIndex, overIndex)
-      newIndex = reordered.findIndex((task) => task.id === activeId)
-      nextColumns = columns.map((column) =>
-        column.id === sourceColumn.id ? { ...column, tasks: reordered } : column
+      setColumns(
+        cols.map((column) =>
+          column.id === targetColumn.id
+            ? { ...column, tasks: arrayMove(column.tasks, from, to) }
+            : column
+        )
       )
-    } else {
-      nextColumns = columns.map((column) => {
-        if (column.id === sourceColumn.id) {
+      return
+    }
+
+    const insertAt = targetColumn.tasks.findIndex((task) => task.id === overId)
+    setColumns(
+      cols.map((column) => {
+        if (column.id === source.column.id) {
           return { ...column, tasks: column.tasks.filter((task) => task.id !== activeId) }
         }
         if (column.id === targetColumn.id) {
-          const next = [...column.tasks]
-          next.splice(overIndex < 0 ? next.length : overIndex, 0, source.task)
-          return { ...column, tasks: next }
+          const tasks = [...column.tasks]
+          tasks.splice(insertAt < 0 ? tasks.length : insertAt, 0, source.task)
+          return { ...column, tasks }
         }
         return column
       })
-      newIndex =
-        nextColumns
-          .find((column) => column.id === targetColumn.id)
-          ?.tasks.findIndex((task) => task.id === activeId) ?? 0
+    )
+  }
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event
+    const activeId = String(active.id)
+    const origin = dragOriginRef.current
+    dragOriginRef.current = null
+    setActiveTask(null)
+
+    if (!over) {
+      if (origin) setColumns(origin.snapshot)
+      return
     }
 
-    setColumns(nextColumns)
+    const overId = String(over.id)
+    const before = columnsRef.current
+    let next = before
+
+    if (activeId !== overId) {
+      const source = locateTask(before, activeId)
+      const targetColumn = resolveColumn(before, overId)
+
+      if (source && targetColumn) {
+        if (source.column.id === targetColumn.id) {
+          const from = targetColumn.tasks.findIndex((task) => task.id === activeId)
+          const to = targetColumn.tasks.findIndex((task) => task.id === overId)
+          if (from >= 0 && to >= 0 && from !== to) {
+            next = before.map((column) =>
+              column.id === targetColumn.id
+                ? { ...column, tasks: arrayMove(column.tasks, from, to) }
+                : column
+            )
+          }
+        } else {
+          const insertAt = targetColumn.tasks.findIndex((task) => task.id === overId)
+          next = before.map((column) => {
+            if (column.id === source.column.id) {
+              return { ...column, tasks: column.tasks.filter((task) => task.id !== activeId) }
+            }
+            if (column.id === targetColumn.id) {
+              const tasks = [...column.tasks]
+              tasks.splice(insertAt < 0 ? tasks.length : insertAt, 0, source.task)
+              return { ...column, tasks }
+            }
+            return column
+          })
+        }
+      }
+    }
+
+    const destination = resolveColumn(next, activeId)
+    if (!destination) {
+      setColumns(next)
+      return
+    }
+
+    const newIndex = destination.tasks.findIndex((task) => task.id === activeId)
+    setColumns(next)
+
+    const changed =
+      !origin || origin.columnId !== destination.id || origin.index !== newIndex
+    if (!changed) return
+
     setIsSyncing(true)
-
-    const { error } = await moveTask(activeId, targetColumn.id, newIndex)
-
+    const { error } = await moveTask(activeId, destination.id, newIndex)
     setIsSyncing(false)
+
     if (error) {
-      setMoveError('Could not save the new order. Refreshing…')
+      if (origin) setColumns(origin.snapshot)
+      setMoveError('Could not save the new order. Try again.')
       setTimeout(() => setMoveError(null), 4000)
+      return
     }
+
     router.refresh()
+  }
+
+  const handleDragCancel = () => {
+    const origin = dragOriginRef.current
+    dragOriginRef.current = null
+    if (origin) setColumns(origin.snapshot)
+    setActiveTask(null)
   }
 
   return (
@@ -346,11 +452,14 @@ export function KanbanBoard({ initialBoard }: KanbanBoardProps) {
         {/* Board */}
         <div className="scroll-thin flex-1 overflow-x-auto overflow-y-hidden px-4 pt-4 pb-4 sm:px-6">
           <DndContext
+            id="kanban-board"
             sensors={sensors}
-            collisionDetection={closestCorners}
+            collisionDetection={collisionDetection}
             onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
             onDragEnd={handleDragEnd}
-            onDragCancel={() => setActiveTask(null)}
+            onDragCancel={handleDragCancel}
+            autoScroll={{ threshold: { x: 0.15, y: 0.2 }, acceleration: 14, interval: 5 }}
           >
             <div className="flex h-full min-w-max items-start gap-4">
               {columns.map((column) => (
@@ -372,22 +481,45 @@ export function KanbanBoard({ initialBoard }: KanbanBoardProps) {
               </button>
             </div>
 
-            <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2,0,0,1)' }}>
+            <DragOverlay
+              dropAnimation={{ duration: 200, easing: 'cubic-bezier(0.18, 0.67, 0.6, 1.22)' }}
+              style={{ cursor: 'grabbing' }}
+            >
               {activeTask ? (
                 <div
-                  className="w-[272px] rotate-2 rounded-2xl border border-violet-400/30 bg-white/95 p-4
-                    shadow-[0_30px_60px_-20px_rgba(76,29,149,0.55)] backdrop-blur-xl
-                    dark:bg-[#191322]/95"
+                  className="w-[272px] scale-[1.02] rotate-[1.5deg] cursor-grabbing rounded-2xl border border-violet-400/40
+                    bg-white/95 p-3.5 shadow-[0_34px_60px_-18px_rgba(76,29,149,0.6)] backdrop-blur-xl
+                    ring-2 ring-violet-400/20 dark:bg-[#1b1526]/95"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className={cn('h-1.5 w-1.5 rounded-full', getPriorityDot(activeTask.priority))} />
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:text-zinc-300">
+                      <span
+                        className={cn('h-1.5 w-1.5 rounded-full', getPriorityDot(activeTask.priority))}
+                      />
                       {activeTask.priority}
                     </span>
+                    <GripVertical className="h-3.5 w-3.5 text-violet-400/70" />
                   </div>
-                  <p className="mt-2 text-sm font-medium text-zinc-900 dark:text-white">
+                  <p className="mt-2 text-[13.5px] font-medium leading-snug text-zinc-900 dark:text-white">
                     {activeTask.title}
                   </p>
+                  {activeTask.labels.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {activeTask.labels.slice(0, 3).map((label) => (
+                        <span
+                          key={label.id}
+                          className="rounded-md border px-1.5 py-0.5 text-[10px] font-medium"
+                          style={{
+                            backgroundColor: `${label.color}18`,
+                            borderColor: `${label.color}35`,
+                            color: label.color,
+                          }}
+                        >
+                          {label.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : null}
             </DragOverlay>

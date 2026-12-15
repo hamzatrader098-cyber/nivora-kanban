@@ -119,11 +119,12 @@ export function TaskCard({ task, onOpenActivityLog }: TaskCardProps) {
         {...attributes}
         {...listeners}
         className={cn(
-          'group relative cursor-grab overflow-hidden rounded-2xl border p-3.5 transition-all duration-200 active:cursor-grabbing',
+          'group relative cursor-grab overflow-hidden rounded-2xl border p-3.5 transition-[border-color,background-color,box-shadow,transform] duration-200 active:cursor-grabbing',
           'border-zinc-200/70 bg-white/75 dark:border-white/[0.06] dark:bg-[#1a1523]/70',
           'hover:-translate-y-0.5 hover:border-violet-400/40 hover:shadow-[0_18px_35px_-22px_rgba(76,29,149,0.55)]',
           'dark:hover:border-violet-400/25 dark:hover:bg-[#1f1930]/80',
-          isDragging && 'z-50 opacity-40 ring-2 ring-violet-400/40'
+          isDragging &&
+            'rotate-1 scale-[1.01] border-dashed border-violet-400/60 bg-violet-500/[0.06] opacity-40 shadow-none'
         )}
       >
         {/* Priority + menu */}
