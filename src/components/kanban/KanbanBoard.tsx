@@ -44,7 +44,7 @@ import { ColumnContainer } from './ColumnContainer'
 import { LabelManager } from './LabelManager'
 import { ActivityLog } from './ActivityLog'
 import { BoardWithColumns, Column, Task, TaskPriority, Label } from '@/types/database'
-import { updateBoardName, createTask, moveTask } from '@/lib/actions/board'
+import { updateBoardName, createTask, createColumn, moveTask } from '@/lib/actions/board'
 import { useAuth } from '@/lib/auth-context'
 import { cn, getPriorityDot, initials } from '@/lib/utils'
 
@@ -87,6 +87,11 @@ export function KanbanBoard({ initialBoard }: KanbanBoardProps) {
   const [newTaskColumn, setNewTaskColumn] = useState(initialBoard.columns[0]?.id ?? '')
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+
+  const [isCreatingColumn, setIsCreatingColumn] = useState(false)
+  const [newColumnName, setNewColumnName] = useState('')
+  const [submittingColumn, setSubmittingColumn] = useState(false)
+  const [columnError, setColumnError] = useState<string | null>(null)
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
@@ -190,6 +195,29 @@ export function KanbanBoard({ initialBoard }: KanbanBoardProps) {
     router.refresh()
   }
 
+  const handleCreateColumn = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newColumnName.trim()) return
+
+    setSubmittingColumn(true)
+    setColumnError(null)
+
+    const { column, error } = await createColumn(initialBoard.id, newColumnName)
+
+    if (error || !column) {
+      setColumnError(error?.message ?? 'Could not create the column.')
+      setSubmittingColumn(false)
+      return
+    }
+
+    // Show it immediately; router.refresh() reconciles with the server.
+    setColumns((prev) => [...prev, { ...column, tasks: [] } as ColumnWithTasks])
+    setNewColumnName('')
+    setSubmittingColumn(false)
+    setIsCreatingColumn(false)
+    router.refresh()
+  }
+
   const locateTask = (cols: ColumnWithTasks[], taskId: string) => {
     for (const column of cols) {
       const task = column.tasks.find((t) => t.id === taskId)
@@ -202,8 +230,7 @@ export function KanbanBoard({ initialBoard }: KanbanBoardProps) {
     cols.find((column) => column.id === overId) ??
     cols.find((column) => column.tasks.some((task) => task.id === overId))
 
-  const handleDragStart = (event: DragStartEvent) => {
-    const found = locateTask(columnsRef.current, String(event.active.id))
+  const handleDragStart = (event: DragStartEvent) => {    const found = locateTask(columnsRef.current, String(event.active.id))
     if (!found) return
 
     setActiveTask(found.task)
@@ -473,11 +500,11 @@ export function KanbanBoard({ initialBoard }: KanbanBoardProps) {
 
               <button
                 type="button"
-                onClick={() => setIsCreatingTask(true)}
-                className="flex h-11 w-[290px] shrink-0 items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300/70 text-sm font-medium text-zinc-400 transition-colors hover:border-violet-400/60 hover:text-violet-500 dark:border-white/10 dark:text-zinc-500 dark:hover:text-violet-300"
+                onClick={() => setIsCreatingColumn(true)}
+                className="flex h-11 w-[220px] shrink-0 items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300/70 text-sm font-medium text-zinc-400 transition-colors hover:border-violet-400/60 hover:text-violet-500 dark:border-white/10 dark:text-zinc-500 dark:hover:text-violet-300"
               >
                 <Plus className="h-4 w-4" />
-                Add column task
+                Add column
               </button>
             </div>
 
@@ -621,6 +648,46 @@ export function KanbanBoard({ initialBoard }: KanbanBoardProps) {
                 {creating ? 'Creating…' : 'Create task'}
               </Button>
             </div>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* New Column Dialog */}
+      <Dialog
+        open={isCreatingColumn}
+        onOpenChange={(open) => {
+          setIsCreatingColumn(open)
+          if (!open) {
+            setNewColumnName('')
+            setColumnError(null)
+          }
+        }}
+        title="Add a column"
+        description="Give this stage of work a short, clear name."
+      >
+        <form onSubmit={handleCreateColumn} className="space-y-5">
+          <Input
+            label="Column name"
+            value={newColumnName}
+            onChange={(e) => setNewColumnName(e.target.value)}
+            placeholder="e.g. Blocked, Testing, Ideas"
+            required
+            autoFocus
+          />
+
+          {columnError && (
+            <p className="text-sm text-rose-500" role="alert">
+              {columnError}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="ghost" onClick={() => setIsCreatingColumn(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submittingColumn || !newColumnName.trim()}>
+              {submittingColumn ? 'Creating…' : 'Create column'}
+            </Button>
           </div>
         </form>
       </Dialog>

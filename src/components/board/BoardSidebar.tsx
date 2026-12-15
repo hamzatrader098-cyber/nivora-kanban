@@ -39,7 +39,7 @@ export function BoardSidebar({ onOpenLabels, onOpenActivity, taskCount }: BoardS
 
   return (
     <aside
-      className="hidden lg:flex w-[248px] shrink-0 flex-col rounded-3xl glass-panel p-4"
+      className="hidden md:flex w-[248px] shrink-0 flex-col rounded-3xl glass-panel p-4"
       aria-label="Workspace navigation"
     >
       {/* Brand */}

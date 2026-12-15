@@ -1,7 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
-import type { Task, BoardWithColumns, Label, ActivityLog } from '@/types/database'
+import type { Task, BoardWithColumns, Label, ActivityLog, Column } from '@/types/database'
 
 export async function getUserBoard(): Promise<BoardWithColumns | null> {
   const supabase = await createClient()
@@ -99,6 +99,47 @@ export async function updateBoardName(boardId: string, name: string): Promise<{ 
     .eq('user_id', user.id)
 
   return { error: error ? new Error(error.message) : null }
+}
+
+export async function createColumn(
+  boardId: string,
+  name: string
+): Promise<{ column: Column | null; error: Error | null }> {
+  const supabase = await createClient()
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { column: null, error: new Error('Unauthorized') }
+
+  // Verify the board belongs to the user
+  const { data: board } = await supabase
+    .from('boards')
+    .select('id, user_id')
+    .eq('id', boardId)
+    .single()
+
+  if (!board || board.user_id !== user.id) {
+    return { column: null, error: new Error('Unauthorized') }
+  }
+
+  const trimmed = name.trim()
+  if (!trimmed) return { column: null, error: new Error('Column name is required') }
+
+  const { data: lastColumn } = await supabase
+    .from('columns')
+    .select('position')
+    .eq('board_id', boardId)
+    .order('position', { ascending: false })
+    .limit(1)
+
+  const nextPosition = (lastColumn?.[0]?.position ?? -1) + 1
+
+  const { data: column, error } = await supabase
+    .from('columns')
+    .insert({ board_id: boardId, name: trimmed, position: nextPosition })
+    .select()
+    .single()
+
+  return { column, error: error ? new Error(error.message) : null }
 }
 
 export async function updateColumnName(columnId: string, name: string): Promise<{ error: Error | null }> {
