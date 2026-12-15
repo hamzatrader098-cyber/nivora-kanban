@@ -5,11 +5,11 @@ import Link from 'next/link'
 import { useAuth } from '@/lib/auth-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { AuthShell, GoogleButton, AuthDivider } from '@/components/auth/AuthShell'
+import { AuthShell } from '@/components/auth/AuthShell'
 import { ArrowRight, MailCheck } from 'lucide-react'
 
 export default function RegisterPage() {
-  const { signUp, signInWithOAuth } = useAuth()
+  const { signUp } = useAuth()
 
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -33,22 +33,6 @@ export default function RegisterPage() {
 
     setSignedUp(true)
     setLoading(false)
-  }
-
-  const handleGoogleLogin = async () => {
-    setLoading(true)
-    setError(null)
-
-    const { error } = await signInWithOAuth('google')
-
-    if (error) {
-      setError(
-        error.message.includes('provider is not enabled')
-          ? 'Google sign-in is not enabled yet. Turn it on in Supabase → Authentication → Providers → Google.'
-          : error.message
-      )
-      setLoading(false)
-    }
   }
 
   if (signedUp) {
@@ -93,10 +77,6 @@ export default function RegisterPage() {
         </>
       }
     >
-      <GoogleButton onClick={handleGoogleLogin} disabled={loading} label="Sign up with Google" />
-
-      <AuthDivider label="or sign up with email" />
-
       <form onSubmit={handleRegister} className="space-y-4">
         <Input
           label="Full name"

@@ -6,12 +6,12 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { AuthShell, GoogleButton, AuthDivider } from '@/components/auth/AuthShell'
+import { AuthShell } from '@/components/auth/AuthShell'
 import { Mail, ArrowRight, KeyRound } from 'lucide-react'
 
 export default function LoginPage() {
   const router = useRouter()
-  const { signIn, signInWithOAuth, signInWithOtp } = useAuth()
+  const { signIn, signInWithOtp } = useAuth()
 
   const [mode, setMode] = useState<'password' | 'otp'>('password')
   const [email, setEmail] = useState('')
@@ -57,22 +57,6 @@ export default function LoginPage() {
     setLoading(false)
   }
 
-  const handleGoogleLogin = async () => {
-    setLoading(true)
-    setError(null)
-
-    const { error } = await signInWithOAuth('google')
-
-    if (error) {
-      setError(
-        error.message.includes('provider is not enabled')
-          ? 'Google sign-in is not enabled yet. Turn it on in Supabase → Authentication → Providers → Google.'
-          : error.message
-      )
-      setLoading(false)
-    }
-  }
-
   return (
     <AuthShell
       title="Welcome back"
@@ -86,10 +70,6 @@ export default function LoginPage() {
         </>
       }
     >
-      <GoogleButton onClick={handleGoogleLogin} disabled={loading} />
-
-      <AuthDivider />
-
       {/* Mode switch */}
       <div className="mb-5 flex rounded-xl border border-zinc-200/70 bg-white/50 p-1 dark:border-white/[0.06] dark:bg-white/[0.03]">
         {[
